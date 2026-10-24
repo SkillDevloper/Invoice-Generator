@@ -387,6 +387,7 @@ function InvoiceDetails({
     ["Reference", invoice.reference],
     ["Project", invoice.project],
     ["Payment Terms", invoice.paymentTerms],
+    ["Payment Method", invoice.paymentMethod],
     ["Currency", invoice.currency],
   ].filter((row): row is [string, string] => Boolean(row[1]));
   return (
@@ -1071,6 +1072,14 @@ function FypProjectLayout({ invoice, accent }: Common) {
               </span>
             </div>
           )}
+          {invoice.paymentMethod && (
+            <div className="flex justify-between gap-5">
+              <span className="shrink-0 text-slate-500">Payment Method:</span>
+              <span className="max-w-[60%] text-right break-words">
+                {invoice.paymentMethod}
+              </span>
+            </div>
+          )}
           {invoice.reference && (
             <div className="flex justify-between gap-5">
               <span className="shrink-0 text-slate-500">Reference:</span>
@@ -1243,7 +1252,7 @@ function FypProjectLayout({ invoice, accent }: Common) {
             <span className="whitespace-nowrap">{money(totals.totalPaid)}</span>
           </div>
         )}
-        <BankDetails invoice={invoice} />
+        {/* <BankDetails invoice={invoice} /> */}
       </section>
 
       <div className="mt-4 space-y-3 text-xs leading-relaxed">

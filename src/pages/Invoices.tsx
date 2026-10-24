@@ -47,7 +47,7 @@ export default function Invoices() {
     const header = [
       'Invoice #', 'Customer', 'Customer ID', 'Customer Email', 'Customer JSON',
       'Issue Date', 'Due Date', 'Currency', 'Subtotal', 'Tax', 'Total', 'Paid',
-      'Balance', 'Status', 'Reference', 'Project', 'Payment Terms', 'Template',
+      'Balance', 'Status', 'Reference', 'Project', 'Payment Terms', 'Payment Method', 'Template',
       'Accent Color', 'Font', 'Invoice Discount Type', 'Invoice Discount Value',
       'Invoice Discount Reason', 'Items JSON', 'Additional Charges JSON',
       'Payments JSON', 'Notes', 'Terms',
@@ -59,7 +59,7 @@ export default function Invoices() {
       (r.t.subtotal / 100).toFixed(2), (r.t.taxTotal / 100).toFixed(2),
       (r.t.grandTotal / 100).toFixed(2), (r.t.totalPaid / 100).toFixed(2),
       (r.t.balance / 100).toFixed(2), statusLabel(r.status), r.inv.reference || '',
-      r.inv.project || '', r.inv.paymentTerms || '', r.inv.template, r.inv.accentColor,
+      r.inv.project || '', r.inv.paymentTerms || '', r.inv.paymentMethod || '', r.inv.template, r.inv.accentColor,
       r.inv.fontFamily, r.inv.invoiceDiscountType, r.inv.invoiceDiscountValue,
       r.inv.invoiceDiscountReason || '', JSON.stringify(r.inv.items),
       JSON.stringify(r.inv.additionalCharges), JSON.stringify(r.inv.payments),
@@ -225,6 +225,7 @@ export default function Invoices() {
           reference: get(row, 'Reference') || undefined,
           project: get(row, 'Project') || undefined,
           paymentTerms: get(row, 'Payment Terms') || undefined,
+          paymentMethod: get(row, 'Payment Method') || undefined,
           customerId: customer.id,
           customerSnapshot: validCustomer(customerJson) ? customerJson : customer,
           businessSnapshot: business,
@@ -335,7 +336,6 @@ export default function Invoices() {
                     <td className="py-2.5 px-4">
                       <div className="flex gap-2 whitespace-nowrap">
                         <button onClick={() => setPreviewInvoice(r.inv)} className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline"><Eye size={13} /> Preview</button>
-                        <button onClick={() => nav(`/invoices/${r.inv.id}`)} className="text-indigo-600 hover:underline text-xs">View</button>
                         <button onClick={() => nav(`/invoices/${r.inv.id}/edit`)} className="text-indigo-600 hover:underline text-xs">Edit</button>
                         <button onClick={() => setDelId(r.inv.id)} className="text-red-600 hover:underline text-xs">Delete</button>
                       </div>

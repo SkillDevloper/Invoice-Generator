@@ -188,6 +188,10 @@ export default function InvoiceEditor() {
             </div>
             <div className="grid grid-cols-2 gap-3 mt-3">
               <Input label="Payment Terms" value={invoice.paymentTerms || ''} onChange={e => update({ paymentTerms: e.target.value })} placeholder="e.g. Net 15" />
+              <Select label="Payment Method" value={invoice.paymentMethod || ''} onChange={e => update({ paymentMethod: e.target.value || undefined })}>
+                <option value="">Select payment method</option>
+                {['Bank Transfer', 'Cash', 'Card', 'Cheque', 'Online Payment', 'Other'].map(method => <option key={method} value={method}>{method}</option>)}
+              </Select>
               <Select label="Template" value={invoice.template} onChange={e => update({ template: e.target.value })}>
                 {TEMPLATES.map(t => <option key={t} value={t}>{t === 'fyp-project' ? 'FYP Project' : t[0].toUpperCase() + t.slice(1)}</option>)}
               </Select>

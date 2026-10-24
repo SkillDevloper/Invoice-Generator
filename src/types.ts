@@ -113,6 +113,7 @@ export interface Invoice {
   reference?: string;
   project?: string;
   paymentTerms?: string;
+  paymentMethod?: string;
   customerId?: string;
   customerSnapshot: Customer;
   businessSnapshot: Business;
