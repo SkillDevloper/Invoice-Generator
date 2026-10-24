@@ -100,77 +100,87 @@ function ItemsTable({
           </tr>
         ) : (
           groups.flatMap(({ category, items }) => [
-            ...(category ? [(
-              <tr key={`category-${category}`} style={{ backgroundColor: accentTint(accent) }}>
-                <th colSpan={4} className="px-2 py-1 text-left text-xs font-bold uppercase tracking-wide" style={{ color: accent }}>
-                  {category}
-                </th>
-              </tr>
-            )] : []),
+            ...(category
+              ? [
+                  <tr
+                    key={`category-${category}`}
+                    style={{ backgroundColor: accentTint(accent) }}
+                  >
+                    <th
+                      colSpan={4}
+                      className="px-2 py-1 text-left text-xs font-bold uppercase tracking-wide"
+                      style={{ color: accent }}
+                    >
+                      {category}
+                    </th>
+                  </tr>,
+                ]
+              : []),
             ...items.map((item) => {
-            const line = calcLine(item);
-            const adjustments = [
-              item.taxMode === "exempt"
-                ? "Tax exempt"
-                : item.taxRate > 0
-                  ? `${item.taxMode === "inclusive" ? "Includes" : "Plus"} ${item.taxRate}% tax`
-                  : "0% tax",
-              item.discountType === "percent"
-                ? `-${item.discountValue}% discount`
-                : item.discountType === "fixed" && item.discountValue > 0
-                  ? `-${fmtMoney(item.discountValue, invoice.currency)} discount`
-                  : "",
-            ]
-              .filter(Boolean)
-              .join(" · ");
-            return (
-              <tr
-                key={item.id}
-                className="align-top"
-                style={{
-                  backgroundColor: variant === "zebra" ? "#f8fafc" : undefined,
-                  borderBottom: "1px solid #e2e8f0",
-                  breakInside: "avoid",
-                }}
-              >
-                <td className={`${cellPadding} pr-2 min-w-0`}>
-                  <div className="font-semibold break-words">
-                    {item.name || "—"}
-                  </div>
-                  {item.description && (
-                    <div className="text-xs text-slate-600 whitespace-pre-wrap break-words">
-                      {item.description}
-                    </div>
-                  )}
-                  {item.code && (
-                    <div className="text-[10px] text-slate-500 break-words">
-                      Code: {item.code}
-                    </div>
-                  )}
-                </td>
-                <td
-                  className={`${cellPadding} px-2 text-right whitespace-nowrap`}
+              const line = calcLine(item);
+              const adjustments = [
+                item.taxMode === "exempt"
+                  ? "Tax exempt"
+                  : item.taxRate > 0
+                    ? `${item.taxMode === "inclusive" ? "Includes" : "Plus"} ${item.taxRate}% tax`
+                    : "0% tax",
+                item.discountType === "percent"
+                  ? `-${item.discountValue}% discount`
+                  : item.discountType === "fixed" && item.discountValue > 0
+                    ? `-${fmtMoney(item.discountValue, invoice.currency)} discount`
+                    : "",
+              ]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <tr
+                  key={item.id}
+                  className="align-top"
+                  style={{
+                    backgroundColor:
+                      variant === "zebra" ? "#f8fafc" : undefined,
+                    borderBottom: "1px solid #e2e8f0",
+                    breakInside: "avoid",
+                  }}
                 >
-                  {item.qty} {item.unit}
-                </td>
-                <td
-                  className={`${cellPadding} px-2 text-right whitespace-nowrap`}
-                >
-                  {fmtMoney(item.unitPrice, invoice.currency)}
-                </td>
-                <td
-                  className={`${cellPadding} pl-2 text-right whitespace-nowrap font-medium`}
-                >
-                  {fmtMoney(line.total, invoice.currency)}
-                  {adjustments && (
-                    <div className="text-[10px] leading-4 font-normal text-slate-500 whitespace-normal">
-                      {adjustments}
+                  <td className={`${cellPadding} pr-2 min-w-0`}>
+                    <div className="font-semibold break-words">
+                      {item.name || "—"}
                     </div>
-                  )}
-                </td>
-              </tr>
-            );
-            })
+                    {item.description && (
+                      <div className="text-xs text-slate-600 whitespace-pre-wrap break-words">
+                        {item.description}
+                      </div>
+                    )}
+                    {item.code && (
+                      <div className="text-[10px] text-slate-500 break-words">
+                        Code: {item.code}
+                      </div>
+                    )}
+                  </td>
+                  <td
+                    className={`${cellPadding} px-2 text-right whitespace-nowrap`}
+                  >
+                    {item.qty} {item.unit}
+                  </td>
+                  <td
+                    className={`${cellPadding} px-2 text-right whitespace-nowrap`}
+                  >
+                    {fmtMoney(item.unitPrice, invoice.currency)}
+                  </td>
+                  <td
+                    className={`${cellPadding} pl-2 text-right whitespace-nowrap font-medium`}
+                  >
+                    {fmtMoney(line.total, invoice.currency)}
+                    {adjustments && (
+                      <div className="text-[10px] leading-4 font-normal text-slate-500 whitespace-normal">
+                        {adjustments}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            }),
           ])
         )}
       </tbody>
@@ -183,7 +193,10 @@ function TotalsBlock({
   accent,
   variant = "plain",
   showBankDetails = true,
-}: Common & { variant?: "plain" | "card" | "elegant"; showBankDetails?: boolean }) {
+}: Common & {
+  variant?: "plain" | "card" | "elegant";
+  showBankDetails?: boolean;
+}) {
   const totals = calcInvoice(invoice);
   const discountLabel =
     invoice.invoiceDiscountType === "percent"
@@ -242,7 +255,11 @@ function TotalsBlock({
           <span>Balance Due</span>
           <span>{fmtMoney(totals.balance, invoice.currency)}</span>
         </div>
-        {showBankDetails && <div className="pt-2"><BankDetails invoice={invoice} /></div>}
+        {showBankDetails && (
+          <div className="pt-2">
+            <BankDetails invoice={invoice} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -471,7 +488,11 @@ function Signature({
   centered = false,
   large = false,
   imageStyle,
-}: Common & { centered?: boolean; large?: boolean; imageStyle?: React.CSSProperties }) {
+}: Common & {
+  centered?: boolean;
+  large?: boolean;
+  imageStyle?: React.CSSProperties;
+}) {
   const { biz } = useDocMeta(invoice);
   return (
     <div
@@ -482,14 +503,15 @@ function Signature({
         alt="Signature"
         crossOrigin="anonymous"
         className="max-w-full object-contain"
-        style={imageStyle ?? {
-          height: "7rem",
-          transform: "rotate(25deg)",
-          margin: "auto auto -20px",
-        }}
+        style={
+          imageStyle ?? {
+            transform: "rotate(25deg)",
+            margin: "auto auto -20px",
+          }
+        }
       />
       <div className="border-t pt-1 text-xs" style={{ borderColor: accent }}>
-        {biz.contactPerson || biz.name}
+        <span className="font-bold">{biz.contactPerson || biz.name}</span>
       </div>
     </div>
   );
@@ -628,7 +650,13 @@ function StatusStamp({ invoice }: { invoice: Invoice }) {
   return source ? (
     <img
       src={source}
-      alt={status === "paid" ? "Paid in full" : status === "partial" ? "Partially paid" : ""}
+      alt={
+        status === "paid"
+          ? "Paid in full"
+          : status === "partial"
+            ? "Partially paid"
+            : ""
+      }
       aria-hidden={status !== "paid" && status !== "partial"}
       crossOrigin="anonymous"
       className="pointer-events-none absolute left-1/2 top-1/2 z-10 w-[58%] -translate-x-1/2 -translate-y-1/2 opacity-70"
@@ -932,7 +960,11 @@ function CorporateLayout({ invoice, accent }: Common) {
       <ItemsTable invoice={invoice} accent={accent} variant="zebra" compact />
       <div className="mt-4 grid grid-cols-2 items-start gap-4">
         <PaymentSummary invoice={invoice} accent={accent} />
-        <TotalsBlock invoice={invoice} accent={accent} showBankDetails={false} />
+        <TotalsBlock
+          invoice={invoice}
+          accent={accent}
+          showBankDetails={false}
+        />
       </div>
       <div className="mt-2 max-w-[calc(50%-0.5rem)]">
         <BankDetails invoice={invoice} boxed />
@@ -1152,56 +1184,67 @@ function FypProjectLayout({ invoice, accent }: Common) {
                 }, new Map<string, Invoice["items"]>()),
                 ([category, items]) => ({ category, items }),
               ).flatMap(({ category, items }) => [
-                ...(category ? [(
-                  <tr key={`category-${category}`} style={{ backgroundColor: `${accent}18` }}>
-                    <th colSpan={4} className="px-3 py-1 text-left text-xs font-bold uppercase tracking-wide" style={{ color: accent }}>
-                      {category}
-                    </th>
-                  </tr>
-                )] : []),
+                ...(category
+                  ? [
+                      <tr
+                        key={`category-${category}`}
+                        style={{ backgroundColor: `${accent}18` }}
+                      >
+                        <th
+                          colSpan={4}
+                          className="px-3 py-1 text-left text-xs font-bold uppercase tracking-wide"
+                          style={{ color: accent }}
+                        >
+                          {category}
+                        </th>
+                      </tr>,
+                    ]
+                  : []),
                 ...items.map((item) => {
-                const line = calcLine(item);
-                const lineDetails = [
-                  item.description,
-                  item.code && `Code: ${item.code}`,
-                  item.taxMode === "exempt"
-                    ? "Tax exempt"
-                    : item.taxRate > 0
-                      ? `${item.taxRate}% tax`
-                      : "",
-                  item.discountType === "percent"
-                    ? `-${item.discountValue}% discount`
-                    : item.discountType === "fixed" && item.discountValue > 0
-                      ? `-${money(item.discountValue)} discount`
-                      : "",
-                ].filter(Boolean);
-                return (
-                  <tr
-                    key={item.id}
-                    className="align-top border-b border-slate-200"
-                    style={{ breakInside: "avoid" }}
-                  >
-                    <td className="py-1.5 pr-3">
-                      <div className="font-semibold">{item.name || "—"}</div>
-                      {lineDetails.length > 0 && (
-                        <div className="mt-0.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">
-                          {lineDetails.join(" · ")}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-2 py-1.5 text-right align-top whitespace-nowrap">
-                      {item.qty}
-                      {item.unit && item.unit !== "unit" ? ` ${item.unit}` : ""}
-                    </td>
-                    <td className="px-2 py-1.5 text-right align-top whitespace-nowrap">
-                      {money(item.unitPrice)}
-                    </td>
-                    <td className="py-1.5 pl-2 text-right align-top whitespace-nowrap">
-                      {money(line.total)}
-                    </td>
-                  </tr>
-                );
-                })
+                  const line = calcLine(item);
+                  const lineDetails = [
+                    item.description,
+                    item.code && `Code: ${item.code}`,
+                    item.taxMode === "exempt"
+                      ? "Tax exempt"
+                      : item.taxRate > 0
+                        ? `${item.taxRate}% tax`
+                        : "",
+                    item.discountType === "percent"
+                      ? `-${item.discountValue}% discount`
+                      : item.discountType === "fixed" && item.discountValue > 0
+                        ? `-${money(item.discountValue)} discount`
+                        : "",
+                  ].filter(Boolean);
+                  return (
+                    <tr
+                      key={item.id}
+                      className="align-top border-b border-slate-200"
+                      style={{ breakInside: "avoid" }}
+                    >
+                      <td className="py-1.5 pr-3">
+                        <div className="font-semibold">{item.name || "—"}</div>
+                        {lineDetails.length > 0 && (
+                          <div className="mt-0.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">
+                            {lineDetails.join(" · ")}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-2 py-1.5 text-right align-top whitespace-nowrap">
+                        {item.qty}
+                        {item.unit && item.unit !== "unit"
+                          ? ` ${item.unit}`
+                          : ""}
+                      </td>
+                      <td className="px-2 py-1.5 text-right align-top whitespace-nowrap">
+                        {money(item.unitPrice)}
+                      </td>
+                      <td className="py-1.5 pl-2 text-right align-top whitespace-nowrap">
+                        {money(line.total)}
+                      </td>
+                    </tr>
+                  );
+                }),
               ])
             )}
           </tbody>
@@ -1291,7 +1334,7 @@ function FypProjectLayout({ invoice, accent }: Common) {
             accent={accent}
             large
             imageStyle={{
-              height: "5rem",
+              height: "7rem",
               maxWidth: "100%",
               objectFit: "contain",
               transform: "rotate(25deg)",
