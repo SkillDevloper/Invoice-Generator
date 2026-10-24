@@ -1,0 +1,160 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased
+         dark:bg-slate-900 dark:text-slate-100;
+}
+
+/* ---------- Print styles ---------- */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+
+  .print-area {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 190mm !important;
+    height: auto !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #fff !important;
+    transform: none !important;
+    zoom: 1 !important;
+  }
+
+  .invoice-template-root {
+    width: 100% !important;
+    min-height: 267mm !important;
+    height: auto !important;
+    box-sizing: border-box !important;
+  }
+
+  .no-print,
+  .no-print * {
+    display: none !important;
+  }
+
+  .invoice-doc {
+    box-shadow: none !important;
+    border: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* FYP header banner: stay inside the printable A4 width */
+  .fyp-template-header {
+    display: block !important;
+    width: 190mm !important;
+    max-width: 190mm !important;
+    height: auto !important;
+    margin: 0 0 3mm 0 !important;
+    object-fit: contain !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  /* FYP footer banner: preserve its proportions */
+  .fyp-template-footer {
+    display: block !important;
+    width: 190mm !important;
+    max-width: 190mm !important;
+    height: auto !important;
+    margin: 2mm 0 0 0 !important;
+    object-fit: contain !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .invoice-footer-strip {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  .invoice-template-root footer {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .invoice-template-root footer img {
+    max-width: 100% !important;
+  }
+
+  .invoice-template-root section,
+  .invoice-template-root .break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  table {
+    page-break-inside: auto;
+    border-collapse: collapse;
+  }
+
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  h1,
+  h2,
+  h3 {
+    page-break-after: avoid;
+  }
+
+  img {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+/* Invoice document visual */
+.invoice-doc {
+  box-shadow: none;
+  border: 1px solid #e2e8f0;
+}
