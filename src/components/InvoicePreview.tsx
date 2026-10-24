@@ -1029,7 +1029,7 @@ function FypProjectLayout({ invoice, accent }: Common) {
             )}
             {customerId && (
               <div>
-                {cust.reference ? "VU ID" : "Customer ID"}: {customerId}
+                {cust.reference ? "ID" : "Customer ID"}: {customerId}
               </div>
             )}
             {cust.phone && <div>Contact: {cust.phone}</div>}
