@@ -2,28 +2,39 @@
 import html2canvas from 'html2canvas'
 import { jsPDF } from 'jspdf'
 
-/**
- * Export the complete invoice as a single A4 PDF page.
- * Keeps the invoice proportions intact and avoids page slicing.
- */
-export async function downloadInvoicePdf(
+async function waitForInvoiceImages(el: HTMLElement) {
+  await Promise.all(
+    Array.from(el.querySelectorAll('img'), (image) =>
+      image.decode().catch(() => {
+        if (!image.complete || image.naturalWidth === 0) {
+          throw new Error(`Unable to load invoice image: ${image.src}`)
+        }
+      })
+    )
+  )
+}
+
+async function createInvoicePdf(
   el: HTMLElement,
-  filename: string,
-  title = filename.replace(/\.pdf$/i, '')
+  title: string
 ) {
   const previousTransform = el.style.transform
   const previousZoom = el.style.zoom
 
   try {
-    // Capture the invoice without preview scaling.
     el.style.transform = 'none'
     el.style.zoom = '1'
+
+    await document.fonts.ready
+    await waitForInvoiceImages(el)
 
     const canvas = await html2canvas(el, {
       scale: 2,
       useCORS: true,
       backgroundColor: '#ffffff',
       logging: false,
+      width: el.scrollWidth,
+      height: el.scrollHeight,
       windowWidth: el.scrollWidth,
       windowHeight: el.scrollHeight,
       onclone: (clonedDocument) => {
@@ -32,52 +43,27 @@ export async function downloadInvoicePdf(
       },
     })
 
+    const pageWidth = el.offsetWidth * 25.4 / 96
+    const pageHeight = pageWidth * canvas.height / canvas.width
     const pdf = new jsPDF({
       unit: 'mm',
-      format: 'a4',
+      format: [pageWidth, pageHeight],
       orientation: 'portrait',
       compress: true,
     })
 
     pdf.setProperties({ title })
 
-    const pageWidth = pdf.internal.pageSize.getWidth()
-    const pageHeight = pdf.internal.pageSize.getHeight()
-    const margin = 5
-
-    const availableWidth = pageWidth - margin * 2
-    const availableHeight = pageHeight - margin * 2
-
-    // Use one uniform scale so the invoice is not stretched.
-    const scale = Math.min(
-      availableWidth / canvas.width,
-      availableHeight / canvas.height
-    )
-
-    const imageWidth = canvas.width * scale
-    const imageHeight = canvas.height * scale
-
-    // Center the invoice on the A4 page.
-    const x = (pageWidth - imageWidth) / 2
-    const y = (pageHeight - imageHeight) / 2
-
     pdf.addImage(
-      canvas.toDataURL('image/jpeg', 0.95),
-      'JPEG',
-      x,
-      y,
-      imageWidth,
-      imageHeight,
-      undefined,
-      'FAST'
+      canvas.toDataURL('image/png'),
+      'PNG',
+      0,
+      0,
+      pageWidth,
+      pageHeight
     )
 
-    const safeFilename = filename.replace(
-      /[<>:"/\\|?*\u0000-\u001f]/g,
-      '_'
-    )
-
-    pdf.save(safeFilename)
+    return pdf.output('blob')
   } finally {
     // Restore the original preview styles.
     el.style.transform = previousTransform
@@ -85,21 +71,115 @@ export async function downloadInvoicePdf(
   }
 }
 
+function savePdf(blob: Blob, filename: string) {
+  const safeFilename = filename.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = safeFilename
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function downloadInvoicePdf(
+  el: HTMLElement,
+  filename: string,
+  title = filename.replace(/\.pdf$/i, '')
+) {
+  const blob = await createInvoicePdf(el, title)
+  savePdf(blob, filename)
+}
+
+export async function shareInvoicePdf(
+  el: HTMLElement,
+  filename: string,
+  title = filename.replace(/\.pdf$/i, '')
+) {
+  const blob = await createInvoicePdf(el, title)
+  const file = new File([blob], filename, { type: 'application/pdf' })
+
+  if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+    await navigator.share({ files: [file], title })
+    return true
+  }
+
+  savePdf(blob, filename)
+  return false
+}
+
 /**
  * Open the browser print dialog for the invoice.
  */
-export function printInvoice(title: string) {
-  const previousTitle = document.title
+export async function printInvoice(el: HTMLElement, title: string): Promise<void> {
+  const frame = document.createElement('iframe')
+  frame.title = `Print ${title}`
+  frame.style.cssText =
+    'position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0'
+  document.body.append(frame)
 
-  const restoreTitle = () => {
-    document.title = previousTitle
-    window.removeEventListener('afterprint', restoreTitle)
+  const printDocument = frame.contentDocument
+  const printWindow = frame.contentWindow
+  if (!printDocument || !printWindow) {
+    frame.remove()
+    throw new Error('Unable to create the invoice print document.')
   }
 
-  document.title = title
-  window.addEventListener('afterprint', restoreTitle, {
-    once: true,
-  })
+  printDocument.open()
+  printDocument.write('<!doctype html><html><head></head><body></body></html>')
+  printDocument.close()
 
-  window.print()
+  const base = printDocument.createElement('base')
+  base.href = document.baseURI
+  printDocument.head.append(base)
+
+  const stylesheetLoads: Promise<void>[] = []
+  document.head
+    .querySelectorAll('style, link[rel="stylesheet"]')
+    .forEach((stylesheet) => {
+      const copy = stylesheet.cloneNode(true) as HTMLElement
+      if (copy instanceof HTMLLinkElement) {
+        stylesheetLoads.push(
+          new Promise<void>((resolve, reject) => {
+            copy.onload = () => resolve()
+            copy.onerror = () =>
+              reject(new Error(`Unable to load print stylesheet: ${copy.href}`))
+            printDocument.head.append(copy)
+          })
+        )
+      } else {
+        printDocument.head.append(copy)
+      }
+    })
+
+  const printInvoice = el.cloneNode(true) as HTMLElement
+  printInvoice.style.transform = 'none'
+  printInvoice.style.zoom = '1'
+  printDocument.body.append(printInvoice)
+
+  const pageStyle = printDocument.createElement('style')
+  const pageHeight =
+    Math.max(el.scrollHeight, el.offsetHeight) * 25.4 / 96 + 2
+  pageStyle.textContent = `@media print { @page { size: 210mm ${pageHeight}mm; margin: 0; } }`
+  printDocument.head.append(pageStyle)
+
+  try {
+    await Promise.all(stylesheetLoads)
+    await printDocument.fonts.ready
+    await waitForInvoiceImages(printInvoice)
+  } catch (error) {
+    frame.remove()
+    throw error
+  }
+
+  printDocument.title = title
+  const cleanup = () => frame.remove()
+  printWindow.addEventListener('afterprint', cleanup, { once: true })
+
+  try {
+    printWindow.focus()
+    printWindow.print()
+  } catch (error) {
+    cleanup()
+    throw error
+  }
 }

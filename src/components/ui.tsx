@@ -24,8 +24,8 @@ export function Button({
   return <button className={clsx(base, variants[variant], sizes[size], className)} {...rest}>{children}</button>
 }
 
-export function Card({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={clsx('bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl', className)}>{children}</div>
+export function Card({ children, className, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={clsx('bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl', className)} {...rest}>{children}</div>
 }
 
 export function Modal({

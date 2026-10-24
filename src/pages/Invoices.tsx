@@ -1,10 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Search, Download, Filter, Upload } from 'lucide-react'
+import { Plus, Search, Download, Filter, Upload, Eye } from 'lucide-react'
 import { useApp } from '../context/AppContext'
+import { InvoicePreview } from '../components/InvoicePreview'
+import { downloadInvoicePdf } from '../lib/pdf'
 import { calcInvoice, calcLine, computeStatus, downloadCSV, fmtDate, fmtMoney, parseCSV, parseMoney, statusColor, statusLabel, uid } from '../lib/utils'
 import { AdditionalCharge, Customer, DiscountType, Invoice, InvoiceStatus, LineItem, Payment, TaxMode } from '../types'
-import { Badge, Button, Card, ConfirmDialog, EmptyState } from '../components/ui'
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Modal } from '../components/ui'
 
 const PAGE_SIZE = 10
 
@@ -16,7 +18,10 @@ export default function Invoices() {
   const [page, setPage] = useState(1)
   const [delId, setDelId] = useState<string | null>(null)
   const [importMessage, setImportMessage] = useState('')
+  const [previewInvoice, setPreviewInvoice] = useState<Invoice | null>(null)
+  const [previewBusy, setPreviewBusy] = useState(false)
   const importInput = useRef<HTMLInputElement>(null)
+  const previewRef = useRef<HTMLDivElement>(null)
 
   const rows = useMemo(() => invoices.map(inv => ({
     inv, t: calcInvoice(inv), status: computeStatus(inv),
@@ -61,6 +66,22 @@ export default function Invoices() {
       r.inv.notes || '', r.inv.terms || '',
     ])
     downloadCSV('invoices.csv', [header, ...body])
+  }
+
+  const downloadPreview = async () => {
+    if (!previewInvoice || !previewRef.current) return
+    setPreviewBusy(true)
+    try {
+      await downloadInvoicePdf(
+        previewRef.current,
+        `${previewInvoice.customerSnapshot.name} - ${previewInvoice.number}.pdf`,
+        previewInvoice.customerSnapshot.name,
+      )
+    } catch {
+      alert('PDF generation failed. Please try again.')
+    } finally {
+      setPreviewBusy(false)
+    }
   }
 
   const importCsv = async (file?: File) => {
@@ -313,6 +334,7 @@ export default function Invoices() {
                     <td className="py-2.5 px-4"><Badge className={statusColor(r.status)}>{statusLabel(r.status)}</Badge></td>
                     <td className="py-2.5 px-4">
                       <div className="flex gap-2 whitespace-nowrap">
+                        <button onClick={() => setPreviewInvoice(r.inv)} className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline"><Eye size={13} /> Preview</button>
                         <button onClick={() => nav(`/invoices/${r.inv.id}`)} className="text-indigo-600 hover:underline text-xs">View</button>
                         <button onClick={() => nav(`/invoices/${r.inv.id}/edit`)} className="text-indigo-600 hover:underline text-xs">Edit</button>
                         <button onClick={() => setDelId(r.inv.id)} className="text-red-600 hover:underline text-xs">Delete</button>
@@ -344,6 +366,19 @@ export default function Invoices() {
         title="Delete invoice"
         message="This permanently deletes the invoice, its payment history, and activity records. This action cannot be undone."
       />
+      {previewInvoice && (
+        <Modal
+          open
+          wide
+          onClose={() => setPreviewInvoice(null)}
+          title={`Invoice ${previewInvoice.number}`}
+          footer={<><Button variant="secondary" onClick={() => setPreviewInvoice(null)}>Close</Button><Button onClick={downloadPreview} disabled={previewBusy}><Download size={16} /> {previewBusy ? 'Generating…' : 'Download PDF'}</Button></>}
+        >
+          <div className="max-h-[70vh] overflow-auto rounded bg-slate-100 p-3 dark:bg-slate-900">
+            <InvoicePreview ref={previewRef} invoice={previewInvoice} />
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

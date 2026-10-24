@@ -1,29 +1,38 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-  Save, Download, Printer, Send, Plus, Trash2, Copy, ChevronUp, ChevronDown, Eye, ArrowLeft
+  Save, Download, Printer, Send, Share2, Plus, Trash2, Copy, ChevronUp, ChevronDown, Eye, ArrowLeft, FolderTree, Pencil
 } from 'lucide-react'
 import { useApp, newBlankInvoice } from '../context/AppContext'
-import { Invoice, LineItem } from '../types'
+import { Invoice, LineItem, Product } from '../types'
 import {
   calcInvoice, fmtMoney, moneyToInput, parseMoney, uid, computeStatus, addDays, todayISO
 } from '../lib/utils'
 import { InvoicePreview } from '../components/InvoicePreview'
 import { Button, Card, Input, Select, Textarea, Modal } from '../components/ui'
-import { downloadInvoicePdf, printInvoice } from '../lib/pdf'
+import { downloadInvoicePdf, printInvoice, shareInvoicePdf } from '../lib/pdf'
 import { Customer } from '../types'
+import { CategoryManagerModal } from '../components/CategoryManagerModal'
+import { ProductFormModal } from '../components/ProductFormModal'
 
 const TEMPLATES = ['classic', 'modern', 'minimal', 'professional', 'elegant', 'corporate', 'fyp-project']
 
 export default function InvoiceEditor() {
   const { id } = useParams()
   const nav = useNavigate()
-  const { invoices, business, customers, products, settings, saveInvoice, peekNextInvoiceNumber, consumeNextInvoiceNumber } = useApp()
+  const { invoices, business, customers, products, categories, settings, saveInvoice, saveProduct, saveCategories, peekNextInvoiceNumber, consumeNextInvoiceNumber } = useApp()
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [tab, setTab] = useState<'edit' | 'preview'>('edit')
   const [busy, setBusy] = useState(false)
   const previewRef = useRef<HTMLDivElement>(null)
   const [custModal, setCustModal] = useState(false)
+  const [manageCategories, setManageCategories] = useState(false)
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const categoryNames = Array.from(new Set([
+    'Uncategorized',
+    ...categories,
+    ...products.map(product => product.category || 'Uncategorized'),
+  ]))
 
   useEffect(() => {
     if (id) {
@@ -74,7 +83,8 @@ export default function InvoiceEditor() {
     if (!p) return
     setInvoice(i => i ? {
       ...i, items: [...i.items, {
-        id: uid(), name: p.name, description: p.description || '', code: p.sku || '',
+        id: uid(), productId: p.id, category: p.category || 'Uncategorized',
+        name: p.name, description: p.description || '', code: p.sku || '',
         qty: 1, unit: p.unit, unitPrice: p.unitPrice, discountType: 'none', discountValue: 0,
         taxMode: settings.defaultTaxMode, taxRate: p.taxRate,
       }]
@@ -110,6 +120,36 @@ export default function InvoiceEditor() {
     finally { setBusy(false) }
   }
 
+  const sharePdf = async () => {
+    if (!previewRef.current) return
+    setBusy(true)
+    try {
+      const shared = await shareInvoicePdf(
+        previewRef.current,
+        `${invoice.customerSnapshot.name} - ${invoice.number}.pdf`,
+        invoice.customerSnapshot.name,
+      )
+      if (!shared) {
+        alert('This browser cannot share files directly. The invoice PDF has been downloaded so you can attach it to a message.')
+      }
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) {
+        alert('Invoice sharing failed. Please try again.')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const printPdf = async () => {
+    if (!previewRef.current) return
+    try {
+      await printInvoice(previewRef.current, invoice.customerSnapshot.name)
+    } catch {
+      alert('Print preparation failed. Please try again.')
+    }
+  }
+
   const t = calcInvoice(invoice)
 
   return (
@@ -125,7 +165,8 @@ export default function InvoiceEditor() {
           </div>
           <Button variant="secondary" onClick={() => save('draft')}><Save size={16} /> Save Draft</Button>
           <Button variant="outline" onClick={downloadPdf} disabled={busy}><Download size={16} /> {busy ? 'Generating…' : 'Download PDF'}</Button>
-          <Button variant="outline" onClick={() => printInvoice(invoice.customerSnapshot.name)}><Printer size={16} /> Print</Button>
+          <Button variant="outline" onClick={sharePdf} disabled={busy}><Share2 size={16} /> Share</Button>
+          <Button variant="outline" onClick={printPdf}><Printer size={16} /> Print</Button>
           <Button onClick={() => save('unpaid')}><Send size={16} /> Save &amp; Mark as unpaid</Button>
         </div>
       </div>
@@ -188,8 +229,16 @@ export default function InvoiceEditor() {
               <div className="flex gap-2">
                 <Select value="" onChange={e => { if (e.target.value) addFromProduct(e.target.value); e.target.value = '' }}>
                   <option value="">Add from catalog…</option>
-                  {products.filter(p => p.active).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  {categoryNames.map(category => {
+                    const categoryProducts = products.filter(product => product.active && (product.category || 'Uncategorized') === category)
+                    return categoryProducts.length ? (
+                      <optgroup key={category} label={category}>
+                        {categoryProducts.map(product => <option key={product.id} value={product.id}>{product.name}</option>)}
+                      </optgroup>
+                    ) : null
+                  })}
                 </Select>
+                <Button size="sm" variant="outline" onClick={() => setManageCategories(true)} title="Manage product categories"><FolderTree size={14} /></Button>
                 <Button size="sm" onClick={addItem}><Plus size={14} /> Add Item</Button>
               </div>
             </div>
@@ -209,6 +258,17 @@ export default function InvoiceEditor() {
                   <div className="grid grid-cols-2 gap-2">
                     <Input placeholder="Item name" value={it.name} onChange={e => updItem(it.id, { name: e.target.value })} />
                     <Input placeholder="Code / SKU" value={it.code || ''} onChange={e => updItem(it.id, { code: e.target.value })} />
+                  </div>
+                  <div className="mt-2 flex items-end gap-2">
+                    <Select label="Category" value={it.category || ''} onChange={e => updItem(it.id, { category: e.target.value || undefined })}>
+                      <option value="">No category</option>
+                      {Array.from(new Set([...categoryNames, ...(it.category ? [it.category] : [])])).map(category => <option key={category} value={category}>{category}</option>)}
+                    </Select>
+                    {it.productId && products.some(product => product.id === it.productId) && (
+                      <Button size="sm" variant="outline" onClick={() => setEditingProduct(products.find(product => product.id === it.productId) || null)}>
+                        <Pencil size={14} /> Edit catalog item
+                      </Button>
+                    )}
                   </div>
                   <Textarea placeholder="Description" rows={2} className="mt-2" value={it.description || ''} onChange={e => updItem(it.id, { description: e.target.value })} />
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2">
@@ -291,6 +351,39 @@ export default function InvoiceEditor() {
           update({ customerId: c.id, customerSnapshot: c })
         }}
       />
+      {manageCategories && <CategoryManagerModal categories={categoryNames} onClose={() => setManageCategories(false)} onSave={(next, renamed) => {
+        saveCategories(next, renamed)
+        setInvoice(current => current ? {
+          ...current,
+          items: current.items.map(item => item.category
+            ? { ...item, category: renamed[item.category] || (next.includes(item.category) ? item.category : next[0]) }
+            : item),
+        } : current)
+        setManageCategories(false)
+      }} />}
+      {editingProduct && <ProductFormModal
+        product={editingProduct}
+        categories={categoryNames}
+        onClose={() => setEditingProduct(null)}
+        onSave={product => {
+          saveProduct(product)
+          setInvoice(current => current ? {
+            ...current,
+            updatedAt: new Date().toISOString(),
+            items: current.items.map(item => item.productId === product.id ? {
+              ...item,
+              category: product.category || 'Uncategorized',
+              name: product.name,
+              description: product.description || '',
+              code: product.sku || '',
+              unit: product.unit,
+              unitPrice: product.unitPrice,
+              taxRate: product.taxRate,
+            } : item),
+          } : current)
+          setEditingProduct(null)
+        }}
+      />}
     </div>
   )
 }

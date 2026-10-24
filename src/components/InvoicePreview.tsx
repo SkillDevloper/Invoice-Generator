@@ -39,6 +39,16 @@ function ItemsTable({
   compact = false,
 }: Common & { variant?: TableVariant; compact?: boolean }) {
   const cellPadding = compact ? "py-1.5" : "py-2.5";
+  const groups = Array.from(
+    invoice.items.reduce((itemsByCategory, item) => {
+      const category = item.category?.trim() || "";
+      const group = itemsByCategory.get(category) || [];
+      group.push(item);
+      itemsByCategory.set(category, group);
+      return itemsByCategory;
+    }, new Map<string, Invoice["items"]>()),
+    ([category, items]) => ({ category, items }),
+  );
   return (
     <table
       className={`w-full border-collapse ${compact ? "text-xs" : "text-sm"}`}
@@ -89,7 +99,15 @@ function ItemsTable({
             </td>
           </tr>
         ) : (
-          invoice.items.map((item, index) => {
+          groups.flatMap(({ category, items }) => [
+            ...(category ? [(
+              <tr key={`category-${category}`} style={{ backgroundColor: accentTint(accent) }}>
+                <th colSpan={4} className="px-2 py-1 text-left text-xs font-bold uppercase tracking-wide" style={{ color: accent }}>
+                  {category}
+                </th>
+              </tr>
+            )] : []),
+            ...items.map((item) => {
             const line = calcLine(item);
             const adjustments = [
               item.taxMode === "exempt"
@@ -110,10 +128,7 @@ function ItemsTable({
                 key={item.id}
                 className="align-top"
                 style={{
-                  backgroundColor:
-                    variant === "zebra" && index % 2 === 1
-                      ? "#f8fafc"
-                      : undefined,
+                  backgroundColor: variant === "zebra" ? "#f8fafc" : undefined,
                   borderBottom: "1px solid #e2e8f0",
                   breakInside: "avoid",
                 }}
@@ -155,7 +170,8 @@ function ItemsTable({
                 </td>
               </tr>
             );
-          })
+            })
+          ])
         )}
       </tbody>
     </table>
@@ -166,7 +182,8 @@ function TotalsBlock({
   invoice,
   accent,
   variant = "plain",
-}: Common & { variant?: "plain" | "card" | "elegant" }) {
+  showBankDetails = true,
+}: Common & { variant?: "plain" | "card" | "elegant"; showBankDetails?: boolean }) {
   const totals = calcInvoice(invoice);
   const discountLabel =
     invoice.invoiceDiscountType === "percent"
@@ -225,6 +242,7 @@ function TotalsBlock({
           <span>Balance Due</span>
           <span>{fmtMoney(totals.balance, invoice.currency)}</span>
         </div>
+        {showBankDetails && <div className="pt-2"><BankDetails invoice={invoice} /></div>}
       </div>
     </div>
   );
@@ -598,17 +616,19 @@ function StatusStamp({ invoice }: { invoice: Invoice }) {
   const status = displayStatus(invoice);
   const source =
     status === "paid"
-      ? "/Paid_stemp.png"
-      : status === "overdue"
-        ? "/overdue_stemp.png"
-        : status === "unpaid" || status === "partial"
-          ? "/unpaid_stemp.png"
-          : null;
+      ? "/Paid_in_full.png"
+      : status === "partial"
+        ? "/Partially%20Paid.png"
+        : status === "overdue"
+          ? "/overdue_stemp.png"
+          : status === "unpaid"
+            ? "/unpaid_stemp.png"
+            : null;
   return source ? (
     <img
       src={source}
-      alt=""
-      aria-hidden="true"
+      alt={status === "paid" ? "Paid in full" : status === "partial" ? "Partially paid" : ""}
+      aria-hidden={status !== "paid" && status !== "partial"}
       crossOrigin="anonymous"
       className="pointer-events-none absolute left-1/2 top-1/2 z-10 w-[58%] -translate-x-1/2 -translate-y-1/2 opacity-70"
     />
@@ -674,9 +694,6 @@ function ClassicLayout({ invoice, accent }: Common) {
       <ItemsTable invoice={invoice} accent={accent} variant="plain" />
       <TotalsBlock invoice={invoice} accent={accent} />
       <NotesAndTerms invoice={invoice} accent={accent} />
-      <div className="mt-5">
-        <BankDetails invoice={invoice} />
-      </div>
       <Footer invoice={invoice} accent={accent} />
     </Root>
   );
@@ -716,9 +733,6 @@ function ModernLayout({ invoice, accent }: Common) {
       <ItemsTable invoice={invoice} accent={accent} variant="tinted" />
       <TotalsBlock invoice={invoice} accent={accent} variant="card" />
       <NotesAndTerms invoice={invoice} accent={accent} />
-      <div className="mt-5">
-        <BankDetails invoice={invoice} />
-      </div>
       <Footer invoice={invoice} accent={accent} strip />
     </Root>
   );
@@ -772,9 +786,6 @@ function MinimalLayout({ invoice, accent }: Common) {
       <ItemsTable invoice={invoice} accent={accent} variant="plain" />
       <TotalsBlock invoice={invoice} accent={accent} variant="elegant" />
       <NotesAndTerms invoice={invoice} accent={accent} />
-      <div className="mt-5">
-        <BankDetails invoice={invoice} />
-      </div>
       <Footer invoice={invoice} accent={accent} thankYou={false} />
     </Root>
   );
@@ -827,15 +838,13 @@ function ProfessionalLayout({ invoice, accent }: Common) {
               {fmtMoney(totals.balance, invoice.currency)}
             </div>
           </div>
+          <BankDetails invoice={invoice} />
         </div>
       </div>
       <ItemsTable invoice={invoice} accent={accent} variant="tinted" />
-      <TotalsBlock invoice={invoice} accent={accent} />
+      <TotalsBlock invoice={invoice} accent={accent} showBankDetails={false} />
       <PaymentHistory invoice={invoice} accent={accent} />
       <NotesAndTerms invoice={invoice} accent={accent} />
-      <div className="mt-5">
-        <BankDetails invoice={invoice} />
-      </div>
       <Footer invoice={invoice} accent={accent} centeredSignature />
     </Root>
   );
@@ -882,9 +891,6 @@ function ElegantLayout({ invoice, accent }: Common) {
       <ItemsTable invoice={invoice} accent={accent} variant="plain" />
       <TotalsBlock invoice={invoice} accent={accent} variant="elegant" />
       <NotesAndTerms invoice={invoice} accent={accent} />
-      <div className="mt-5">
-        <BankDetails invoice={invoice} />
-      </div>
       <Footer invoice={invoice} accent={accent} centeredSignature elegant />
     </Root>
   );
@@ -925,13 +931,13 @@ function CorporateLayout({ invoice, accent }: Common) {
       <ItemsTable invoice={invoice} accent={accent} variant="zebra" compact />
       <div className="mt-4 grid grid-cols-2 items-start gap-4">
         <PaymentSummary invoice={invoice} accent={accent} />
-        <TotalsBlock invoice={invoice} accent={accent} />
+        <TotalsBlock invoice={invoice} accent={accent} showBankDetails={false} />
+      </div>
+      <div className="mt-2 max-w-[calc(50%-0.5rem)]">
+        <BankDetails invoice={invoice} boxed />
       </div>
       <PaymentHistory invoice={invoice} accent={accent} />
       <NotesAndTerms invoice={invoice} accent={accent} />
-      <div className="mt-5">
-        <BankDetails invoice={invoice} boxed />
-      </div>
       <Footer invoice={invoice} accent={accent} strip />
     </Root>
   );
@@ -1093,6 +1099,9 @@ function FypProjectLayout({ invoice, accent }: Common) {
               <span>Balance Due:</span>
               <span className="text-right">{money(totals.balance)}</span>
             </div>
+            <div className="mt-2">
+              <BankDetails invoice={invoice} />
+            </div>
           </div>
         </section>
       </div>
@@ -1124,7 +1133,24 @@ function FypProjectLayout({ invoice, accent }: Common) {
                 </td>
               </tr>
             ) : (
-              invoice.items.map((item) => {
+              Array.from(
+                invoice.items.reduce((itemsByCategory, item) => {
+                  const category = item.category?.trim() || "";
+                  const group = itemsByCategory.get(category) || [];
+                  group.push(item);
+                  itemsByCategory.set(category, group);
+                  return itemsByCategory;
+                }, new Map<string, Invoice["items"]>()),
+                ([category, items]) => ({ category, items }),
+              ).flatMap(({ category, items }) => [
+                ...(category ? [(
+                  <tr key={`category-${category}`} style={{ backgroundColor: `${accent}18` }}>
+                    <th colSpan={4} className="px-3 py-1 text-left text-xs font-bold uppercase tracking-wide" style={{ color: accent }}>
+                      {category}
+                    </th>
+                  </tr>
+                )] : []),
+                ...items.map((item) => {
                 const line = calcLine(item);
                 const lineDetails = [
                   item.description,
@@ -1166,7 +1192,8 @@ function FypProjectLayout({ invoice, accent }: Common) {
                     </td>
                   </tr>
                 );
-              })
+                })
+              ])
             )}
           </tbody>
         </table>
@@ -1216,6 +1243,7 @@ function FypProjectLayout({ invoice, accent }: Common) {
             <span className="whitespace-nowrap">{money(totals.totalPaid)}</span>
           </div>
         )}
+        <BankDetails invoice={invoice} />
       </section>
 
       <div className="mt-4 space-y-3 text-xs leading-relaxed">

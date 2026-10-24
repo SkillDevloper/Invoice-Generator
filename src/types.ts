@@ -55,6 +55,7 @@ export interface Customer {
 export interface Product {
   id: string;
   name: string;
+  category?: string;
   sku?: string;
   description?: string;
   unitPrice: number; // minor units
@@ -65,6 +66,8 @@ export interface Product {
 
 export interface LineItem {
   id: string;
+  productId?: string;
+  category?: string;
   name: string;
   description?: string;
   code?: string;
@@ -148,6 +151,7 @@ export interface AppData {
   business: Business;
   customers: Customer[];
   products: Product[];
+  categories: string[];
   invoices: Invoice[];
   settings: AppSettings;
 }

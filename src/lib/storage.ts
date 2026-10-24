@@ -68,9 +68,9 @@ function defaultCustomers(): Customer[] {
 
 function defaultProducts(): Product[] {
   return [
-    { id: uid(), name: 'Consulting Services', sku: 'CON-001', description: 'Professional consulting hours', unitPrice: 1500000, unit: 'hour', taxRate: 17, active: true },
-    { id: uid(), name: 'Web Development', sku: 'WEB-001', description: 'Custom website development', unitPrice: 5000000, unit: 'project', taxRate: 17, active: true },
-    { id: uid(), name: 'Annual Maintenance', sku: 'MNT-001', description: 'Annual support & maintenance', unitPrice: 2400000, unit: 'year', taxRate: 17, active: true },
+    { id: uid(), name: 'Consulting Services', category: 'Services', sku: 'CON-001', description: 'Professional consulting hours', unitPrice: 1500000, unit: 'hour', taxRate: 17, active: true },
+    { id: uid(), name: 'Web Development', category: 'Services', sku: 'WEB-001', description: 'Custom website development', unitPrice: 5000000, unit: 'project', taxRate: 17, active: true },
+    { id: uid(), name: 'Annual Maintenance', category: 'Services', sku: 'MNT-001', description: 'Annual support & maintenance', unitPrice: 2400000, unit: 'year', taxRate: 17, active: true },
   ]
 }
 
@@ -136,7 +136,7 @@ export function seedData(): AppData {
   const customers = defaultCustomers()
   const products = defaultProducts()
   const invoices = defaultInvoices(business, customers, products, settings)
-  return { business, customers, products, invoices, settings }
+  return { business, customers, products, categories: ['Services'], invoices, settings }
 }
 
 export function loadData(): AppData {
@@ -150,7 +150,16 @@ export function loadData(): AppData {
     const parsed = JSON.parse(raw) as AppData
     // sanity fallback
     if (!parsed.business || !parsed.settings) throw new Error('bad shape')
-    return parsed
+    return {
+      ...parsed,
+      categories: Array.isArray(parsed.categories)
+        ? parsed.categories
+        : Array.from(new Set((parsed.products || []).map(product => product.category).filter((category): category is string => Boolean(category)))),
+      products: (parsed.products || []).map(product => ({
+        ...product,
+        category: product.category || 'Uncategorized',
+      })),
+    }
   } catch {
     const seeded = seedData()
     saveData(seeded)

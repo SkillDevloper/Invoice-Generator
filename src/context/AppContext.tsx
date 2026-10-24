@@ -8,6 +8,7 @@ interface Ctx {
   business: Business
   customers: Customer[]
   products: Product[]
+  categories: string[]
   invoices: Invoice[]
   settings: AppSettings
   updateBusiness: (b: Business) => void
@@ -19,6 +20,8 @@ interface Ctx {
   deleteCustomer: (id: string) => void
   saveProduct: (p: Product) => void
   deleteProduct: (id: string) => void
+  saveCategories: (categories: string[], renamed?: Record<string, string>) => void
+  moveProduct: (id: string, category: string, beforeId?: string) => void
   peekNextInvoiceNumber: () => string
   consumeNextInvoiceNumber: () => string
   resetAll: () => Promise<void>
@@ -36,6 +39,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     business: data.business,
     customers: data.customers,
     products: data.products,
+    categories: data.categories || [],
     invoices: data.invoices,
     settings: data.settings,
     updateBusiness: (b) => setData(d => ({
@@ -69,6 +73,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }),
     deleteProduct: (id) => setData(d => ({ ...d, products: d.products.filter(p => p.id !== id) })),
+    saveCategories: (categories, renamed = {}) => setData(d => {
+      const nextCategories = Array.from(new Set(categories.map(category => category.trim()).filter(Boolean)))
+      const validCategories = new Set(nextCategories)
+      const fallback = nextCategories[0] || 'Uncategorized'
+      return {
+        ...d,
+        categories: nextCategories,
+        products: d.products.map(product => ({
+          ...product,
+          category: renamed[product.category || ''] || (validCategories.has(product.category || '') ? product.category : fallback),
+        })),
+        invoices: d.invoices.map(invoice => ({
+          ...invoice,
+          items: invoice.items.map(item => item.category
+            ? { ...item, category: renamed[item.category] || (validCategories.has(item.category) ? item.category : fallback) }
+            : item),
+        })),
+      }
+    }),
+    moveProduct: (id, category, beforeId) => setData(d => {
+      const moving = d.products.find(product => product.id === id)
+      if (!moving) return d
+      const remaining = d.products.filter(product => product.id !== id)
+      const updated = { ...moving, category }
+      const targetIndex = beforeId ? remaining.findIndex(product => product.id === beforeId) : -1
+      remaining.splice(targetIndex < 0 ? remaining.length : targetIndex, 0, updated)
+      return { ...d, products: remaining }
+    }),
     peekNextInvoiceNumber: () => formatInvoiceNumber(data.settings.invoicePrefix, data.settings.invoiceSequence, data.settings.invoiceYearFormat),
     consumeNextInvoiceNumber: () => {
       const num = formatInvoiceNumber(data.settings.invoicePrefix, data.settings.invoiceSequence, data.settings.invoiceYearFormat)
@@ -83,7 +115,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const cacheNames = await window.caches.keys()
         await Promise.all(cacheNames.map(name => window.caches.delete(name)))
       }
-      saveData({ ...defaults, customers: [], products: [], invoices: [] })
+      saveData({ ...defaults, customers: [], products: [], categories: [], invoices: [] })
       window.location.replace('/')
     },
   }), [data])

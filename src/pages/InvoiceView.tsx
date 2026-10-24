@@ -7,6 +7,7 @@ import {
   Pencil,
   Copy,
   Send,
+  Share2,
   DollarSign,
   Trash2,
 } from "lucide-react";
@@ -30,7 +31,7 @@ import {
   Modal,
   Select,
 } from "../components/ui";
-import { downloadInvoicePdf, printInvoice } from "../lib/pdf";
+import { downloadInvoicePdf, printInvoice, shareInvoicePdf } from "../lib/pdf";
 import { Invoice, Payment } from "../types";
 
 export default function InvoiceView() {
@@ -73,6 +74,36 @@ export default function InvoiceView() {
       alert("PDF generation failed.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const sharePdf = async () => {
+    if (!previewRef.current) return;
+    setBusy(true);
+    try {
+      const shared = await shareInvoicePdf(
+        previewRef.current,
+        `${inv.customerSnapshot.name} - ${inv.number}.pdf`,
+        inv.customerSnapshot.name,
+      );
+      if (!shared) {
+        alert("This browser cannot share files directly. The invoice PDF has been downloaded so you can attach it to a message.");
+      }
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        alert("Invoice sharing failed. Please try again.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const printPdf = async () => {
+    if (!previewRef.current) return;
+    try {
+      await printInvoice(previewRef.current, inv.customerSnapshot.name);
+    } catch {
+      alert("Print preparation failed. Please try again.");
     }
   };
 
@@ -210,7 +241,10 @@ export default function InvoiceView() {
           <Button variant="outline" onClick={downloadPdf} disabled={busy}>
             <Download size={16} /> {busy ? "Generating…" : "PDF"}
           </Button>
-          <Button variant="outline" onClick={() => printInvoice(inv.customerSnapshot.name)}>
+          <Button variant="outline" onClick={sharePdf} disabled={busy}>
+            <Share2 size={16} /> Share
+          </Button>
+          <Button variant="outline" onClick={printPdf}>
             <Printer size={16} /> Print
           </Button>
           <Button variant="danger" onClick={() => setDelOpen(true)}>
