@@ -39,6 +39,16 @@ The app is local-first: its business data is stored in the current browser's `lo
 - Export and import a complete JSON data backup.
 - Toggle dark mode; the preference is stored in the browser.
 
+## Screenshots
+
+| Dashboard | Invoices |
+| :---: | :---: |
+| ![Dashboard](Images/Dashboard.png) | ![Invoices](Images/Invoices.png) |
+
+| Reports | Settings |
+| :---: | :---: |
+| ![Reports](Images/Reports.png) | ![Setting](Images/Setting.png) |
+
 ## Technology
 
 - React 18 and TypeScript
